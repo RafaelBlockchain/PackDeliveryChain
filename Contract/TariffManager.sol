@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT 
 pragma solidity ^0.8.0;
 
 contract TariffManager {
@@ -11,11 +11,12 @@ contract TariffManager {
         uint256 price;     // Precio fijo para el rango (en USD con 2 decimales)
     }
 
-    Tariff[] public tariffs;
+    Tariff[] public nationalTariffs; // Tarifas nacionales
+    Tariff[] public internationalTariffs; // Tarifas internacionales
     uint256 public pricePerKgOver25 = 49; // Precio por kilogramo adicional para >25kg (en centavos de USD)
     uint256 public insuranceRate = 359;  // Porcentaje del seguro como base 10000 (3.59%)
 
-    event TariffUpdated(uint256 index, uint256 minWeight, uint256 maxWeight, uint256 price);
+    event TariffUpdated(uint256 index, uint256 minWeight, uint256 maxWeight, uint256 price, bool isInternational);
     event MaxDeclaredValueUpdated(uint256 newMaxDeclaredValue);
     event InsuranceRateUpdated(uint256 newInsuranceRate);
     event PricePerKgOver25Updated(uint256 newPricePerKg);
@@ -29,38 +30,55 @@ contract TariffManager {
         admin = msg.sender;
 
         // Inicializamos las tarifas nacionales
-        tariffs.push(Tariff(0, 1, 695));        // USD $6.95 para 0-1 kg
-        tariffs.push(Tariff(1, 3, 895));        // USD $8.95 para 1.1-3 kg
-        tariffs.push(Tariff(3, 10, 1095));      // USD $10.95 para 3.1-10 kg
-        tariffs.push(Tariff(10, 25, 1295));     // USD $12.95 para 10.1-25 kg
+        nationalTariffs.push(Tariff(0, 1, 695));        // USD $6.95 para 0-1 kg
+        nationalTariffs.push(Tariff(1, 3, 895));        // USD $8.95 para 1.1-3 kg
+        nationalTariffs.push(Tariff(3, 10, 1095));      // USD $10.95 para 3.1-10 kg
+        nationalTariffs.push(Tariff(10, 25, 1295));     // USD $12.95 para 10.1-25 kg
+
+        // Inicializamos las tarifas internacionales (ejemplo con tarifas ficticias)
+        internationalTariffs.push(Tariff(0, 1, 1500));  // USD $15.00 para 0-1 kg
+        internationalTariffs.push(Tariff(1, 3, 2000));  // USD $20.00 para 1.1-3 kg
+        internationalTariffs.push(Tariff(3, 10, 2500)); // USD $25.00 para 3.1-10 kg
+        internationalTariffs.push(Tariff(10, 25, 3000)); // USD $30.00 para 10.1-25 kg
     }
 
     /// @notice Calcula el costo total del envío, incluido el seguro
     /// @param weight Peso del paquete (en kg con dos decimales, por ejemplo 10.25 kg = 1025)
     /// @param declaredValue Valor declarado del paquete (en USD con 2 decimales, por ejemplo $100.50 = 10050)
+    /// @param isInternational Indica si el envío es internacional (true) o nacional (false)
     /// @return shippingCost Costo del envío en centavos de USD
     /// @return insuranceCost Costo del seguro en centavos de USD
     /// @return totalCost Costo total (envío + seguro) en centavos de USD
-    function calculateShippingCost(uint256 weight, uint256 declaredValue)
+    function calculateShippingCost(uint256 weight, uint256 declaredValue, bool isInternational)
         public
         view
         returns (uint256 shippingCost, uint256 insuranceCost, uint256 totalCost)
     {
         require(declaredValue <= maxDeclaredValue * 100, "El valor declarado supera el límite permitido");
 
-        // Determinamos el costo base del envío según el peso
-        if (weight > 2500) {
-            // Para pesos >25 kg, calculamos el costo base por kg adicional
-            uint256 extraWeight = weight - 2500; // Peso por encima de 25 kg
-            shippingCost = tariffs[3].price + (extraWeight * pricePerKgOver25) / 100; // Sumamos tarifa base + extra
-        } else {
-            // Para pesos <=25 kg, buscamos la tarifa correspondiente
-            for (uint256 i = 0; i < tariffs.length; i++) {
-                if (weight > tariffs[i].minWeight * 100 && weight <= tariffs[i].maxWeight * 100) {
-                    shippingCost = tariffs[i].price;
+        // Determinamos el costo base del envío según el peso y si es nacional o internacional
+        if (isInternational) {
+            // Para envíos internacionales, buscamos la tarifa correspondiente
+            for (uint256 i = 0; i < internationalTariffs.length; i++) {
+                if (weight > internationalTariffs[i].minWeight * 100 && weight <= internationalTariffs[i].maxWeight * 100) {
+                    shippingCost = internationalTariffs[i].price;
                     break;
                 }
             }
+        } else {
+            // Para envíos nacionales, buscamos la tarifa correspondiente
+            for (uint256 i = 0; i < nationalTariffs.length; i++) {
+                if (weight > nationalTariffs[i].minWeight * 100 && weight <= nationalTariffs[i].maxWeight * 100) {
+                    shippingCost = nationalTariffs[i].price;
+                    break;
+                }
+            }
+        }
+
+        // Para pesos mayores a 25 kg (tanto nacional como internacional), calculamos el costo adicional por kg
+        if (weight > 2500) {
+            uint256 extraWeight = weight - 2500;
+            shippingCost += (extraWeight * pricePerKgOver25) / 100;
         }
 
         // Calculamos el costo del seguro (3.59% del valor declarado)
@@ -70,16 +88,28 @@ contract TariffManager {
         totalCost = shippingCost + insuranceCost;
     }
 
-    /// @notice Permite al administrador actualizar las tarifas
-    /// @param index Índice de la tarifa en la lista
+    /// @notice Permite al administrador actualizar las tarifas nacionales
+    /// @param index Índice de la tarifa en la lista de tarifas nacionales
     /// @param minWeight Nuevo peso mínimo (en kg)
     /// @param maxWeight Nuevo peso máximo (en kg)
     /// @param price Nuevo precio (en centavos de USD)
-    function updateTariff(uint256 index, uint256 minWeight, uint256 maxWeight, uint256 price) public onlyAdmin {
-        require(index < tariffs.length, "Índice de tarifa no válido");
+    function updateNationalTariff(uint256 index, uint256 minWeight, uint256 maxWeight, uint256 price) public onlyAdmin {
+        require(index < nationalTariffs.length, "Índice de tarifa no válido");
 
-        tariffs[index] = Tariff(minWeight, maxWeight, price);
-        emit TariffUpdated(index, minWeight, maxWeight, price);
+        nationalTariffs[index] = Tariff(minWeight, maxWeight, price);
+        emit TariffUpdated(index, minWeight, maxWeight, price, false);
+    }
+
+    /// @notice Permite al administrador actualizar las tarifas internacionales
+    /// @param index Índice de la tarifa en la lista de tarifas internacionales
+    /// @param minWeight Nuevo peso mínimo (en kg)
+    /// @param maxWeight Nuevo peso máximo (en kg)
+    /// @param price Nuevo precio (en centavos de USD)
+    function updateInternationalTariff(uint256 index, uint256 minWeight, uint256 maxWeight, uint256 price) public onlyAdmin {
+        require(index < internationalTariffs.length, "Índice de tarifa no válido");
+
+        internationalTariffs[index] = Tariff(minWeight, maxWeight, price);
+        emit TariffUpdated(index, minWeight, maxWeight, price, true);
     }
 
     /// @notice Permite al administrador actualizar el valor máximo declarado permitido
@@ -103,4 +133,3 @@ contract TariffManager {
         emit PricePerKgOver25Updated(newPricePerKg);
     }
 }
-
