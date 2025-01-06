@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.0;
+
+contract TariffManagerAmericaAsia {
+    address public admin;
+    uint256 public maxDeclaredValue = 2500; // Valor máximo permitido a declarar en USD
+
+    struct Tariff {
+        uint256 minWeight; // Peso mínimo del rango (en kg)
+        uint256 maxWeight; // Peso máximo del rango (en kg)
+        uint256 price;     // Precio fijo para el rango (en USD con 2 decimales, por ejemplo, 17400 = $174)
+    }
+
+    Tariff[] public americaAsiaTariffs; // Tarifas para envíos entre América y Asia
+
+    uint256 public pricePerKgOver21 = 1090; // Precio por kilogramo adicional para >20kg (en centavos de USD)
+    uint256 public insuranceRate = 359;    // Porcentaje del seguro, base 10000 (3.59%)
+
+    // Lista de países de América
+    string[] public validCountriesAmerica = [
+        "Argentina", "Bolivia", "Brazil", "Canada", "Chile", "Colombia", "Costa Rica", "Cuba", "Ecuador", "El Salvador",
+        "Guatemala", "Honduras", "Mexico", "Nicaragua", "Panama", "Paraguay", "Peru", "Suriname", "Trinidad and Tobago", "Uruguay",
+        "United States"
+    ];
+
+    // Lista de países de Asia
+    string[] public validCountriesAsia = [
+        "Afghanistan", "Armenia", "Azerbaijan", "Bahrain", "Bangladesh", "Bhutan", "Brunei", "Cambodia", "China", "Cyprus", 
+        "Georgia", "India", "Indonesia", "Iran", "Iraq", "Israel", "Japan", "Jordan", "Kazakhstan", "Kuwait", "Kyrgyzstan",
+        "Laos", "Lebanon", "Malaysia", "Maldives", "Mongolia", "Myanmar", "Nepal", "North Korea", "Oman", "Pakistan", "Palestine",
+        "Philippines", "Qatar", "Russia", "Saudi Arabia", "Singapore", "South Korea", "Sri Lanka", "Syria", "Tajikistan", 
+        "Thailand", "Timor-Leste", "Turkey", "Turkmenistan", "United Arab Emirates", "Uzbekistan", "Vietnam", "Yemen"
+    ];
+
+    event TariffUpdated(uint256 index, uint256 minWeight, uint256 maxWeight, uint256 price);
+    event MaxDeclaredValueUpdated(uint256 newMaxDeclaredValue);
+    event InsuranceRateUpdated(uint256 newInsuranceRate);
+    event PricePerKgOver21Updated(uint256 newPricePerKg);
+    event InvalidCountry(string country);
+
+    modifier onlyAdmin() {
+        require(msg.sender == admin, "Solo el administrador puede realizar esta accion");
+        _;
+    }
+
+    constructor() {
+        admin = msg.sender;
+
+        // Inicializamos las tarifas para envíos entre América y Asia
+        americaAsiaTariffs.push(Tariff(0, 1, 17400));    // 1 kg => $174
+        americaAsiaTariffs.push(Tariff(1, 2, 26800));    // 2 kg => $268
+        americaAsiaTariffs.push(Tariff(2, 3, 34000));    // 3 kg => $340
+        americaAsiaTariffs.push(Tariff(3, 4, 38000));    // 4 kg => $380
+        americaAsiaTariffs.push(Tariff(4, 5, 42500));    // 5 kg => $425
+        americaAsiaTariffs.push(Tariff(5, 6, 45000));    // 6 kg => $450
+        americaAsiaTariffs.push(Tariff(6, 7, 49000));    // 7 kg => $490
+        americaAsiaTariffs.push(Tariff(7, 8, 53000));    // 8 kg => $530
+        americaAsiaTariffs.push(Tariff(8, 9, 56200));    // 9 kg => $562
+        americaAsiaTariffs.push(Tariff(9, 10, 58900));   // 10 kg => $589
+        americaAsiaTariffs.push(Tariff(11, 15, 70500));  // 11-15 kg => $705
+        americaAsiaTariffs.push(Tariff(16, 20, 83800));  // 16-20 kg => $838
+    }
+
+    /// @notice Calcula el costo total del envío, incluido el seguro
+    /// @param weight Peso del paquete (en kg con dos decimales, por ejemplo 10.25 kg = 1025)
+    /// @param declaredValue Valor declarado del paquete (en USD con 2 decimales, por ejemplo $100.50 = 10050)
+    /// @param senderCountry País del remitente
+    /// @param recipientCountry País del destinatario
+    /// @param isAmericaAsia Indica si el envío es entre América y Asia (true) o no (false)
+    /// @return shippingCost Costo del envío en centavos de USD
+    /// @return insuranceCost Costo del seguro en centavos de USD
+    /// @return totalCost Costo total (envío + seguro) en centavos de USD
+    function calculateShippingCost(uint256 weight, uint256 declaredValue, string memory senderCountry, string memory recipientCountry, bool isAmericaAsia)
+        public
+        view
+        returns (uint256 shippingCost, uint256 insuranceCost, uint256 totalCost)
+    {
+        require(declaredValue <= maxDeclaredValue * 100, "El valor declarado supera el limite permitido");
+
+        // Verificamos que los países estén en las listas válidas
+        if (isAmericaAsia) {
+            bool isValidCountry = false;
+            for (uint256 i = 0; i < validCountriesAmerica.length; i++) {
+                if (keccak256(bytes(validCountriesAmerica[i])) == keccak256(bytes(senderCountry))) {
+                    for (uint256 j = 0; j < validCountriesAsia.length; j++) {
+                        if (keccak256(bytes(validCountriesAsia[j])) == keccak256(bytes(recipientCountry))) {
+                            isValidCountry = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (!isValidCountry) {
+                emit InvalidCountry(senderCountry);
+                revert("El envio solo es valido entre paises de America y Asia");
+            }
+
+            // Para envíos entre América y Asia, buscamos la tarifa correspondiente
+            for (uint256 i = 0; i < americaAsiaTariffs.length; i++) {
+                if (weight > americaAsiaTariffs[i].minWeight * 100 && weight <= americaAsiaTariffs[i].maxWeight * 100) {
+                    shippingCost = americaAsiaTariffs[i].price;
+                    break;
+                }
+            }
+            // Para pesos mayores a 20 kg, se agrega un cargo adicional por kilogramo
+            if (weight > 2000) {
+                uint256 extraWeight = weight - 2000;
+                shippingCost += (extraWeight * pricePerKgOver21) / 100;
+            }
+        }
+
+        // Calculamos el costo del seguro (3.59% del valor declarado)
+        insuranceCost = (declaredValue * insuranceRate) / 10000;
+
+        // Costo total = Costo de envío + Costo del seguro
+        totalCost = shippingCost + insuranceCost;
+    }
+
+    // Funciones para actualizar tarifas y otros parámetros
+    function updateMaxDeclaredValue(uint256 newMaxDeclaredValue) public onlyAdmin {
+        maxDeclaredValue = newMaxDeclaredValue;
+        emit MaxDeclaredValueUpdated(newMaxDeclaredValue);
+    }
+
+    function updateInsuranceRate(uint256 newInsuranceRate) public onlyAdmin {
+        insuranceRate = newInsuranceRate;
+        emit InsuranceRateUpdated(newInsuranceRate);
+    }
+
+    /// @param newPricePerKg Nuevo precio por kilogramo adicional para >20 kg (en centavos de USD)
+    function updatePricePerKgOver21(uint256 newPricePerKg) public onlyAdmin {
+        pricePerKgOver21 = newPricePerKg;
+        emit PricePerKgOver21Updated(newPricePerKg);
+    }
+}
