@@ -15,9 +15,9 @@ contract TariffManagerAsia {
     uint256 public pricePerKgOver21 = 699; // Precio por kilogramo adicional para >20kg (en centavos de USD)
     uint256 public insuranceRate = 359;  // Porcentaje del seguro como base 10000 (3.59%)
 
-    // Lista de países asiáticos
+    // Lista de países asiáticos (sin los países árabes)
     string[] public validCountries = [
-        "Azerbaijan", "Bangladesh", "Bhutan", "Brunei", "Cambodia", "China", "Georgia", "India",
+        "Afghanistan", "Armenia", "Azerbaijan", "Bangladesh", "Bhutan", "Brunei", "Cambodia", "China", "Georgia", "India",
         "Indonesia", "Japan", "Kazakhstan", "Kyrgyzstan", "Laos", "Malaysia", "Maldives", "Mongolia", "Myanmar", "Nepal",
         "North Korea", "Pakistan", "Philippines", "Singapore", "South Korea", "Sri Lanka", "Tajikistan", "Thailand", 
         "Timor-Leste", "Turkmenistan", "Uzbekistan", "Vietnam"
