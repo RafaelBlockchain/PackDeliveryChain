@@ -18,9 +18,13 @@ contract TariffManagerAmericaAsia {
 
     // Lista de países de América
     string[] public validCountriesAmerica = [
-        "Argentina", "Bolivia", "Brazil", "Canada", "Chile", "Colombia", "Costa Rica", "Cuba", "Ecuador", "El Salvador",
-        "Guatemala", "Honduras", "Mexico", "Nicaragua", "Panama", "Paraguay", "Peru", "Suriname", "Trinidad and Tobago", "Uruguay",
-        "United States"
+        "Canada", "United States", "Mexico", "Guatemala", "Belize", "El Salvador", "Honduras", 
+        "Costa Rica", "Nicaragua", "Panama", "Colombia", "Venezuela", "Ecuador", "Peru", 
+        "Chile", "Argentina", "Brazil", "Bolivia", "Paraguay", "Uruguay", "Guyana", 
+        "Suriname", "French Guiana", "Cuba", "Jamaica", "Dominican Republic", "Haiti", 
+        "Puerto Rico", "Barbados", "Trinidad and Tobago", "Saint Lucia", "Saint Vincent and the Grenadines",
+        "Grenada", "Saint Kitts and Nevis", "Antigua and Barbuda", "Dominica", "Saint Pierre and Miquelon",
+        "Montserrat", "Aruba", "Curacao", "Bonaire", "Saint Barthelemy", "Saint Martin", "Sint Maarten"
     ];
 
     // Lista de países de Asia
