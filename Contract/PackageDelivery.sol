@@ -48,6 +48,8 @@ contract PackageDelivery {
     event PackageStatusUpdated(uint packageId, Status status);
     event TransporterAssigned(uint packageId, uint transporterId);
     event CustodianAssigned(uint packageId, uint custodianId);
+    event TransporterAssignedForPickup(uint packageId, uint transporterId, string city);
+    event TransporterAssignedForDelivery(uint packageId, uint transporterId, string city);
 
     modifier onlyAdmin() {
         require(msg.sender == admin, "Solo el administrador puede realizar esta accion");
@@ -57,6 +59,16 @@ contract PackageDelivery {
     modifier onlySender(uint packageId) {
         require(msg.sender == packages[packageId].sender, "Solo el remitente puede realizar esta accion");
         _;
+    }
+
+    modifier onlyCustodian(uint packageId, string memory city) {
+        // Verifica si el custodio es de la ciudad correspondiente (origen o destino)
+        for (uint i = 0; i < packages[packageId].custodiansAssigned.length; i++) {
+            if (keccak256(abi.encodePacked(custodians[packages[packageId].custodiansAssigned[i]].location)) == keccak256(abi.encodePacked(city))) {
+                return;
+            }
+        }
+        revert("El custodio no está autorizado para esta acción en esta ciudad");
     }
 
     modifier taskExists(uint packageId) {
@@ -90,10 +102,16 @@ contract PackageDelivery {
         emit PackageCreated(packageCount, msg.sender, _receiver, _shipmentType);
     }
 
-    function assignTransporter(uint _packageId, uint _transporterId) public onlyAdmin taskExists(_packageId) {
+    function assignTransporterForPickup(uint _packageId, uint _transporterId, string memory city) public taskExists(_packageId) onlyCustodian(_packageId, city) {
         Package storage package = packages[_packageId];
         package.transportersAssigned.push(_transporterId);
-        emit TransporterAssigned(_packageId, _transporterId);
+        emit TransporterAssignedForPickup(_packageId, _transporterId, city);
+    }
+
+    function assignTransporterForDelivery(uint _packageId, uint _transporterId, string memory city) public taskExists(_packageId) onlyCustodian(_packageId, city) {
+        Package storage package = packages[_packageId];
+        package.transportersAssigned.push(_transporterId);
+        emit TransporterAssignedForDelivery(_packageId, _transporterId, city);
     }
 
     function assignCustodian(uint _packageId, uint _custodianId) public onlyAdmin taskExists(_packageId) {
