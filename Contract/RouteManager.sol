@@ -3,7 +3,7 @@ pragma solidity ^0.8.0;
 
 import "./CustodianRegistry.sol";
 
-contract RouteAndDistributionManager {
+contract RouteManager {
     // ** Estructuras y variables de distribución **
     CustodianRegistry public custodianRegistry;
     address public admin;
