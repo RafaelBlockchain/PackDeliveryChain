@@ -1,96 +1,90 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.0;
 
-import "./CustodianRegistry.sol";  // Suponemos que el contrato de custodia es un archivo separado
+import "./CustodianRegistry.sol";
 
 contract DistributionManager {
     CustodianRegistry public custodianRegistry;
+
+    // Evento para notificar la distribución
+    event DistributionMade(address indexed to, uint256 amount);
+
+    // Monto de distribución disponible
+    uint256 public totalDistributionAmount;
+    
+    // Administrador del contrato
     address public admin;
 
-    // Estructura para almacenar los detalles de las tarifas distribuidas
+    // Estructura para almacenar el porcentaje de distribución de cada custodio
     struct Distribution {
-        uint256 totalAmount;        // Monto total a distribuir
-        uint256 primaryAmount;      // Monto destinado a custodios principales
-        uint256 secondaryAmount;    // Monto destinado a custodios secundarios
+        address custodianAddress;
+        uint256 percentage; // Porcentaje que el custodio recibirá (en base a 100)
     }
 
-    // Mapping de distribuciones por país
-    mapping(string => Distribution) public distributions;
-
-    // Eventos para realizar un seguimiento de las distribuciones
-    event DistributionCreated(string country, uint256 totalAmount, uint256 primaryAmount, uint256 secondaryAmount);
-    event FundsDistributed(string country, uint256 primaryAmount, uint256 secondaryAmount);
+    // Mapeo de país -> distribución personalizada de custodios
+    mapping(string => Distribution[]) public customDistributions;
 
     modifier onlyAdmin() {
         require(msg.sender == admin, "Solo el administrador puede realizar esta acción");
         _;
     }
 
-    constructor(address _custodianRegistry) {
-        custodianRegistry = CustodianRegistry(_custodianRegistry);
+    constructor(address _custodianRegistryAddress) {
+        custodianRegistry = CustodianRegistry(_custodianRegistryAddress);
         admin = msg.sender;
     }
 
-    // Crear una distribución de tarifas para un país
-    function createDistribution(
+    // Establecer el monto total de distribución
+    function setTotalDistributionAmount(uint256 amount) public onlyAdmin {
+        totalDistributionAmount = amount;
+    }
+
+    // Establecer la distribución personalizada para un país
+    function setCustomDistribution(
         string memory country,
-        uint256 totalAmount,
-        uint256 primaryAmount,
-        uint256 secondaryAmount
+        address[] memory custodians,
+        uint256[] memory percentages
     ) public onlyAdmin {
-        require(totalAmount > 0, "El monto total debe ser mayor a cero");
-        require(primaryAmount + secondaryAmount == totalAmount, "La suma de las tarifas no coincide con el monto total");
+        require(custodians.length == percentages.length, "Las longitudes deben coincidir");
 
-        distributions[country] = Distribution({
-            totalAmount: totalAmount,
-            primaryAmount: primaryAmount,
-            secondaryAmount: secondaryAmount
-        });
+        delete customDistributions[country]; // Limpiar la distribución anterior
 
-        emit DistributionCreated(country, totalAmount, primaryAmount, secondaryAmount);
+        // Asignar la distribución personalizada
+        for (uint256 i = 0; i < custodians.length; i++) {
+            require(percentages[i] > 0, "El porcentaje debe ser mayor a 0");
+            customDistributions[country].push(Distribution({
+                custodianAddress: custodians[i],
+                percentage: percentages[i]
+            }));
+        }
     }
 
-    // Distribuir fondos a los custodios principales y secundarios de un país
-    function distributeFunds(string memory country) public onlyAdmin {
-        Distribution memory distribution = distributions[country];
+    // Distribuir a los custodios con distribución personalizada para un país
+    function distributeToCustomCustodians(string memory country) public onlyAdmin {
+        uint256 totalPercentage = 0;
+        Distribution[] memory distributions = customDistributions[country];
 
-        require(distribution.totalAmount > 0, "No se ha creado una distribución para este pais");
-        
-        // Obtener la cantidad de custodios principales y secundarios
-        uint256 primaryCount = custodianRegistry.primaryCustodiansCount(country);
-        uint256 secondaryCount = 0;
-        // Contar los custodios secundarios por ciudad dentro del país
-        for (uint256 i = 0; i < custodianRegistry.getCities(country).length; i++) {
-            secondaryCount += custodianRegistry.secondaryCustodiansCount(country, custodianRegistry.getCities(country)[i]);
+        // Calcular el porcentaje total asignado
+        for (uint256 i = 0; i < distributions.length; i++) {
+            totalPercentage += distributions[i].percentage;
         }
 
-        // Distribuir a los custodios principales
-        if (primaryCount > 0) {
-            uint256 primaryShare = distribution.primaryAmount / primaryCount;
-            for (uint256 i = 0; i < primaryCount; i++) {
-                address custodianAddress = custodianRegistry.getPrimaryCustodianAddress(country, i);
-                payable(custodianAddress).transfer(primaryShare);
-            }
-        }
+        require(totalPercentage == 100, "El porcentaje total debe ser igual a 100");
 
-        // Distribuir a los custodios secundarios
-        if (secondaryCount > 0) {
-            uint256 secondaryShare = distribution.secondaryAmount / secondaryCount;
-            for (uint256 i = 0; i < secondaryCount; i++) {
-                address custodianAddress = custodianRegistry.getSecondaryCustodianAddress(country, i);
-                payable(custodianAddress).transfer(secondaryShare);
-            }
+        // Distribuir los fondos
+        for (uint256 i = 0; i < distributions.length; i++) {
+            uint256 amount = (totalDistributionAmount * distributions[i].percentage) / 100;
+            payable(distributions[i].custodianAddress).transfer(amount);
+            emit DistributionMade(distributions[i].custodianAddress, amount);
         }
-
-        emit FundsDistributed(country, distribution.primaryAmount, distribution.secondaryAmount);
     }
 
-    // Función para recibir fondos del contrato
+    // Permite al contrato recibir fondos (para distribución)
     receive() external payable {}
 
-    // Obtener la cantidad total de fondos en el contrato
-    function getContractBalance() public view returns (uint256) {
-        return address(this).balance;
+    // Retirar fondos por el administrador
+    function withdrawFunds(uint256 amount) public onlyAdmin {
+        require(address(this).balance >= amount, "Fondos insuficientes");
+        payable(admin).transfer(amount);
     }
 }
-
