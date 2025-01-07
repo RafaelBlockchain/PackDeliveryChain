@@ -77,4 +77,8 @@ contract TransporterRegistry {
             transporter.isActive
         );
     }
+
+    function getTotalTransporters() public view returns (uint) {
+        return transporterCount;
+    }
 }
