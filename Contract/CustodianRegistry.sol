@@ -7,14 +7,12 @@ contract CustodianRegistry {
         string location; // Ciudad o puerto
         string country;
         bool isPrimary; // True si es custodio principal
-        string complianceStatus; // "Cumple", "No Cumple"
-        uint256 lastAuditDate; // Fecha de la última auditoría
     }
 
     mapping(address => Custodian) public custodians;
     mapping(string => uint256) public primaryCustodiansCount; // País -> cantidad de custodios principales
     mapping(string => mapping(string => uint256)) public secondaryCustodiansCount; // País -> Ciudad -> cantidad de custodios secundarios
-    mapping(address => uint256) public sanctions; // Mapeo de custodios con sanciones
+    mapping(string => string[]) public countryCities; // País -> lista de ciudades con custodios secundarios
 
     uint256 public constant MAX_PRIMARY_CUSTODIANS_PER_COUNTRY = 3;
     uint256 public constant MAX_SECONDARY_CUSTODIANS_PER_CITY = 2;
@@ -25,25 +23,12 @@ contract CustodianRegistry {
         address indexed custodianAddress,
         string location,
         string country,
-        bool isPrimary,
-        string complianceStatus,
-        uint256 lastAuditDate
+        bool isPrimary
     );
 
     event AdditionalPrimaryCustodianAuthorized(
         string country,
         address indexed custodianAddress
-    );
-
-    event CustodianAudited(
-        address indexed custodianAddress,
-        string complianceStatus,
-        uint256 auditDate
-    );
-
-    event CustodianSanctioned(
-        address indexed custodianAddress,
-        uint256 sanctionAmount
     );
 
     modifier onlyAdmin() {
@@ -67,13 +52,11 @@ contract CustodianRegistry {
             custodianAddress: custodianAddress,
             location: location,
             country: country,
-            isPrimary: true,
-            complianceStatus: "Pendiente", // Estado inicial de cumplimiento
-            lastAuditDate: block.timestamp // Fecha actual
+            isPrimary: true
         });
 
         primaryCustodiansCount[country]++;
-        emit CustodianRegistered(custodianAddress, location, country, true, "Pendiente", block.timestamp);
+        emit CustodianRegistered(custodianAddress, location, country, true);
     }
 
     // Registrar un custodio principal adicional (sobrepasando el límite permitido)
@@ -86,9 +69,7 @@ contract CustodianRegistry {
             custodianAddress: custodianAddress,
             location: location,
             country: country,
-            isPrimary: true,
-            complianceStatus: "Pendiente", // Estado inicial de cumplimiento
-            lastAuditDate: block.timestamp // Fecha actual
+            isPrimary: true
         });
 
         primaryCustodiansCount[country]++;
@@ -110,46 +91,76 @@ contract CustodianRegistry {
             custodianAddress: custodianAddress,
             location: city,
             country: country,
-            isPrimary: false,
-            complianceStatus: "Pendiente", // Estado inicial de cumplimiento
-            lastAuditDate: block.timestamp // Fecha actual
+            isPrimary: false
         });
 
+        // Asegurarse de que la ciudad esté registrada en el país
+        bool cityExists = false;
+        for (uint256 i = 0; i < countryCities[country].length; i++) {
+            if (keccak256(bytes(countryCities[country][i])) == keccak256(bytes(city))) {
+                cityExists = true;
+                break;
+            }
+        }
+        if (!cityExists) {
+            countryCities[country].push(city); // Agregar la ciudad si no existe
+        }
+
         secondaryCustodiansCount[country][city]++;
-        emit CustodianRegistered(custodianAddress, city, country, false, "Pendiente", block.timestamp);
+        emit CustodianRegistered(custodianAddress, city, country, false);
     }
 
-    // Función para auditar un custodio
-    function auditCustodian(address custodianAddress, string memory complianceStatus) public onlyAdmin {
-        require(custodians[custodianAddress].custodianAddress != address(0), "El custodio no está registrado");
-
-        custodians[custodianAddress].complianceStatus = complianceStatus;
-        custodians[custodianAddress].lastAuditDate = block.timestamp;
-
-        emit CustodianAudited(custodianAddress, complianceStatus, block.timestamp);
-    }
-
-    // Función para sancionar a un custodio
-    function sanctionCustodian(address custodianAddress, uint256 sanctionAmount) public onlyAdmin {
-        require(custodians[custodianAddress].custodianAddress != address(0), "El custodio no está registrado");
-
-        sanctions[custodianAddress] += sanctionAmount;
-        emit CustodianSanctioned(custodianAddress, sanctionAmount);
-    }
-
-    // Función para validar si una dirección es un custodio registrado
+    // Validar si una dirección es un custodio registrado
     function isCustodian(address custodianAddress) public view returns (bool) {
         return custodians[custodianAddress].custodianAddress != address(0);
     }
 
-    // Función para obtener la información de un custodio
+    // Obtener la información de un custodio
     function getCustodianInfo(address custodianAddress) public view returns (Custodian memory) {
         require(isCustodian(custodianAddress), "El custodio no está registrado");
         return custodians[custodianAddress];
     }
 
-    // Función para obtener el estado de sanciones de un custodio
-    function getCustodianSanctions(address custodianAddress) public view returns (uint256) {
-        return sanctions[custodianAddress];
+    // Obtener todas las ciudades que tienen custodios secundarios en un país
+    function getCities(string memory country) public view returns (string[] memory) {
+        return countryCities[country];
+    }
+
+    // Obtener la dirección de un custodio principal dado su índice
+    function getPrimaryCustodianAddress(string memory country, uint256 index) public view returns (address) {
+        require(index < primaryCustodiansCount[country], "Índice fuera de rango");
+        address[] memory primaryCustodians = new address[](primaryCustodiansCount[country]);
+        uint256 count = 0;
+
+        // Recopilar las direcciones de los custodios principales en el país
+        for (uint256 i = 0; i < address(this).balance; i++) {
+            if (custodians[address(i)].isPrimary && keccak256(bytes(custodians[address(i)].country)) == keccak256(bytes(country))) {
+                primaryCustodians[count] = address(i);
+                count++;
+                if (count == primaryCustodiansCount[country]) {
+                    break;
+                }
+            }
+        }
+        return primaryCustodians[index];
+    }
+
+    // Obtener la dirección de un custodio secundario dado su índice y ciudad
+    function getSecondaryCustodianAddress(string memory country, string memory city, uint256 index) public view returns (address) {
+        require(index < secondaryCustodiansCount[country][city], "Índice fuera de rango");
+        address[] memory secondaryCustodians = new address[](secondaryCustodiansCount[country][city]);
+        uint256 count = 0;
+
+        // Recopilar las direcciones de los custodios secundarios en el país y la ciudad
+        for (uint256 i = 0; i < address(this).balance; i++) {
+            if (!custodians[address(i)].isPrimary && keccak256(bytes(custodians[address(i)].country)) == keccak256(bytes(country)) && keccak256(bytes(custodians[address(i)].location)) == keccak256(bytes(city))) {
+                secondaryCustodians[count] = address(i);
+                count++;
+                if (count == secondaryCustodiansCount[country][city]) {
+                    break;
+                }
+            }
+        }
+        return secondaryCustodians[index];
     }
 }
