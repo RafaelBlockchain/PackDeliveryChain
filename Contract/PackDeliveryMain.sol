@@ -23,9 +23,10 @@ contract PackDeliveryMain {
     function registerPackage(
         address recipient,
         string memory origin,
-        string memory destination
+        string memory destination,
+        address secondaryCustodian
     ) public returns (uint256) {
-        return PackageManager(packageManager).registerPackage(recipient, origin, destination);
+        return PackageManager(packageManager).registerPackage(recipient, origin, destination, secondaryCustodian);
     }
 
     function assignTransporter(uint256 packageId, address transporter) public {
@@ -33,10 +34,14 @@ contract PackDeliveryMain {
     }
 
     function markPackageAsDelivered(uint256 packageId) public {
-        PackageManager(packageManager).markAsDelivered(packageId);
+        PackageManager(packageManager).markPackageAsDelivered(packageId);
     }
 
     function getPackageStatus(uint256 packageId) public view returns (PackageManager.PackageStatus) {
         return PackageManager(packageManager).getPackageStatus(packageId);
+    }
+
+    function getPackageTracking(uint256 packageId) public view returns (PackageManager.TrackingEvent[] memory) {
+        return PackageManager(packageManager).getPackageTracking(packageId);
     }
 }
