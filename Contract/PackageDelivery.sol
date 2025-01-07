@@ -10,6 +10,8 @@ contract PackageDelivery {
         string destinationCountry;
         string currentLocation;
         address currentCustodian;
+        address sender; // Remitente del paquete
+        address recipient; // Destinatario del paquete
         PackageStatus status;
         uint256 timestamp; // Marca de tiempo para validaciones
     }
@@ -26,7 +28,7 @@ contract PackageDelivery {
         address indexed toCustodian,
         string location
     );
-    event PackageDelivered(uint256 packageId, string finalLocation);
+    event PackageDelivered(uint256 packageId, string finalLocation, address recipient);
 
     modifier onlyCustodian() {
         require(isCustodian(msg.sender), "Solo custodios pueden realizar esta acción");
@@ -53,6 +55,8 @@ contract PackageDelivery {
     function createPackage(
         string memory originCountry,
         string memory destinationCountry,
+        address sender,
+        address recipient,
         address custodian
     ) public onlyCustodian returns (uint256) {
         require(isCustodian(custodian), "El custodio inicial no está registrado");
@@ -64,6 +68,8 @@ contract PackageDelivery {
             destinationCountry: destinationCountry,
             currentLocation: originCountry,
             currentCustodian: custodian,
+            sender: sender,
+            recipient: recipient,
             status: PackageStatus.Pending,
             timestamp: block.timestamp
         });
@@ -130,7 +136,7 @@ contract PackageDelivery {
 
         require(package.status == PackageStatus.InTransit, "El paquete no está en tránsito");
         require(
-            keccak256(abi.encodePacked(package.destinationCountry)) ==
+            keccak256(abi.encodePacked(package.destinationCountry)) == 
                 keccak256(abi.encodePacked(finalLocation)),
             "La ubicación final no coincide con el país de destino"
         );
@@ -139,7 +145,7 @@ contract PackageDelivery {
         package.currentLocation = finalLocation;
         package.timestamp = block.timestamp;
 
-        emit PackageDelivered(packageId, finalLocation);
+        emit PackageDelivered(packageId, finalLocation, package.recipient);
     }
 
     // Validar si un custodio es secundario (placeholder para demo)
