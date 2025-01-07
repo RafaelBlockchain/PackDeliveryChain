@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.0;
 
+import "./RouteManager.sol";
+
 contract PackageManager {
     enum PackageStatus { Registered, InTransit, AtCustodianSecondary, AtCustodianPrimary, Delivered, Failed }
 
@@ -15,6 +17,7 @@ contract PackageManager {
         uint256 timestampRegistered;
         uint256 timestampDelivered;
         PackageStatus status;
+        uint256[] assignedRoutes;  // Rutas asignadas al paquete
     }
 
     struct TrackingEvent {
@@ -26,14 +29,21 @@ contract PackageManager {
     mapping(uint256 => Package) public packages;
     mapping(uint256 => TrackingEvent[]) public trackingEvents;
     uint256 public packageCounter;
+    
+    RouteManager routeManager;
 
     event PackageRegistered(uint256 indexed packageId, address sender, address recipient, string origin, string destination);
     event TransporterAssigned(uint256 indexed packageId, address transporter);
     event PackageStatusUpdated(uint256 indexed packageId, PackageStatus status, string description);
+    event RouteAssignedToPackage(uint256 indexed packageId, uint256 routeId);
 
     modifier onlyAssignedTransporter(uint256 packageId) {
         require(packages[packageId].assignedTransporter == msg.sender, "Not the assigned transporter");
         _;
+    }
+
+    constructor(address _routeManager) {
+        routeManager = RouteManager(_routeManager);
     }
 
     function registerPackage(
@@ -54,7 +64,8 @@ contract PackageManager {
             assignedSecondaryCustodian: secondaryCustodian,
             timestampRegistered: block.timestamp,
             timestampDelivered: 0,
-            status: PackageStatus.Registered
+            status: PackageStatus.Registered,
+            assignedRoutes: new uint256   // Inicia sin rutas asignadas
         });
 
         emit PackageRegistered(packageCounter, msg.sender, recipient, origin, destination);
@@ -77,33 +88,17 @@ contract PackageManager {
         emit PackageStatusUpdated(packageId, status, description);
     }
 
+    function assignRouteToPackage(uint256 packageId, uint256 routeId) public {
+        routeManager.assignRouteToPackage(packageId, routeId);
+        packages[packageId].assignedRoutes.push(routeId);
+        emit RouteAssignedToPackage(packageId, routeId);
+    }
+
     function getPackageTracking(uint256 packageId) public view returns (TrackingEvent[] memory) {
         return trackingEvents[packageId];
     }
 
-    function assignTransporter(uint256 packageId, address transporter) public {
-        require(packages[packageId].assignedTransporter == address(0), "Transporter already assigned");
-        packages[packageId].assignedTransporter = transporter;
-
-        emit TransporterAssigned(packageId, transporter);
-    }
-
-    function markPackageAsDelivered(uint256 packageId) public {
-        require(packages[packageId].status != PackageStatus.Delivered, "Package already delivered");
-
-        packages[packageId].status = PackageStatus.Delivered;
-        packages[packageId].timestampDelivered = block.timestamp;
-
-        trackingEvents[packageId].push(TrackingEvent({
-            packageId: packageId,
-            eventDescription: "Package Delivered",
-            timestamp: block.timestamp
-        }));
-
-        emit PackageStatusUpdated(packageId, PackageStatus.Delivered, "Package Delivered");
-    }
-
-    function getPackageStatus(uint256 packageId) public view returns (PackageStatus) {
-        return packages[packageId].status;
+    function getPackageRoutes(uint256 packageId) public view returns (uint256[] memory) {
+        return packages[packageId].assignedRoutes;
     }
 }
