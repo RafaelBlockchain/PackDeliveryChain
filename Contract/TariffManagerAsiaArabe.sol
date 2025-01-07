@@ -15,7 +15,10 @@ contract TariffManagerAsiaArabe {
 
     // Lista de países asiáticos
     string[] public validCountriesAsia = [
-
+    "Bangladesh", "Bhutan", "Brunei", "Cambodia", "China", "Georgia", "India",
+    "Indonesia", "Japan", "Kazakhstan", "Kyrgyzstan", "Laos", "Malaysia", "Maldives", "Mongolia", "Myanmar", 
+    "Nepal", "North Korea", "Pakistan", "Philippines", "Singapore", "South Korea", "Sri Lanka", "Tajikistan",
+    "Thailand", "Taiwan", "Timor-Leste", "Turkmenistan", "Uzbekistan", "Vietnam"
     ];
 
     // Lista de países árabes
