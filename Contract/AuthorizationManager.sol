@@ -73,4 +73,3 @@ contract AuthorizationManager {
         return userRoles[_user];
     }
 }
-
