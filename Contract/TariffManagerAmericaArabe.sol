@@ -13,6 +13,17 @@ contract TariffManagerAmericaArabe {
     Tariff[] public americaArabeTariffs; // Tarifas para envíos entre América y países árabes
     uint256 public pricePerKgOver21 = 1090; // Precio por kilogramo adicional para >20kg (en centavos de USD)
 
+    // Lista de países de América
+    string[] public validCountriesAmerica = [
+        "Canada", "United States", "Mexico", "Guatemala", "Belize", "El Salvador", "Honduras", 
+        "Costa Rica", "Nicaragua", "Panama", "Colombia", "Venezuela", "Ecuador", "Peru", 
+        "Chile", "Argentina", "Brazil", "Bolivia", "Paraguay", "Uruguay", "Guyana", 
+        "Suriname", "French Guiana", "Cuba", "Jamaica", "Dominican Republic", "Haiti", 
+        "Puerto Rico", "Barbados", "Trinidad and Tobago", "Saint Lucia", "Saint Vincent and the Grenadines",
+        "Grenada", "Saint Kitts and Nevis", "Antigua and Barbuda", "Dominica", "Saint Pierre and Miquelon",
+        "Montserrat", "Aruba", "Curacao", "Bonaire", "Saint Barthelemy", "Saint Martin", "Sint Maarten"
+    ];
+
     // Lista de países árabes
     string[] public validCountriesArab = [
         "Algeria", "Bahrain", "Comoros", "Djibouti", "Egypt", "Iraq", "Jordan", 
