@@ -3,70 +3,36 @@ pragma solidity ^0.8.0;
 
 contract PackageManager {
     struct Package {
-        uint id;
-        address sender;
-        address recipient;
-        address transporter;
-        string status; // Ejemplo: "Created", "In Transit", "Delivered"
-        string details;
+        uint256 id;
+        string description;
+        uint256 timestamp;
+        string status;
+        uint256 deliveryDate;
     }
-
-    address public admin;
-    uint public packageCount;
-    mapping(uint => Package) public packages;
-
-    event PackageCreated(uint packageId, address sender, address recipient, string details);
-    event PackageStatusUpdated(uint packageId, string status);
-
-    modifier onlyAdmin() {
-        require(msg.sender == admin, "Solo el administrador puede realizar esta acción");
-        _;
-    }
-
-    constructor() {
-        admin = msg.sender;
-        packageCount = 0;
-    }
-
-    function createPackage(address _recipient, string memory _details) public {
+    
+    mapping(uint256 => Package) public packages;
+    uint256 public packageCount;
+    
+    event PackageCreated(uint256 id, string description, uint256 timestamp, uint256 deliveryDate);
+    event PackageUpdated(uint256 id, string status, uint256 deliveryDate);
+    
+    function createPackage(string memory _description, uint256 _deliveryDate) public returns (uint256) {
         packageCount++;
-        packages[packageCount] = Package(
-            packageCount,
-            msg.sender,
-            _recipient,
-            address(0), // Transportista inicialmente no asignado
-            "Created", // Estado inicial
-            _details
-        );
-
-        emit PackageCreated(packageCount, msg.sender, _recipient, _details);
+        packages[packageCount] = Package(packageCount, _description, block.timestamp, "Pending", _deliveryDate);
+        emit PackageCreated(packageCount, _description, block.timestamp, _deliveryDate);
+        return packageCount;
     }
-
-    function updatePackageStatus(uint _packageId, string memory _status) public {
+    
+    function updatePackageStatus(uint256 _packageId, string memory _status, uint256 _deliveryDate) public {
+        require(_packageId > 0 && _packageId <= packageCount, "Package does not exist");
         packages[_packageId].status = _status;
-        emit PackageStatusUpdated(_packageId, _status);
+        packages[_packageId].deliveryDate = _deliveryDate;
+        emit PackageUpdated(_packageId, _status, _deliveryDate);
     }
 
-    function assignTransporter(uint _packageId, address _transporterAddress) public {
-        packages[_packageId].transporter = _transporterAddress;
-    }
-
-    function getPackage(uint _packageId) public view returns (
-        uint id,
-        address sender,
-        address recipient,
-        address transporter,
-        string memory status,
-        string memory details
-    ) {
+    function getPackageDetails(uint256 _packageId) public view returns (string memory description, string memory status, uint256 timestamp, uint256 deliveryDate) {
+        require(_packageId > 0 && _packageId <= packageCount, "Package does not exist");
         Package memory package = packages[_packageId];
-        return (
-            package.id,
-            package.sender,
-            package.recipient,
-            package.transporter,
-            package.status,
-            package.details
-        );
+        return (package.description, package.status, package.timestamp, package.deliveryDate);
     }
 }
