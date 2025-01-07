@@ -80,4 +80,30 @@ contract PackageManager {
     function getPackageTracking(uint256 packageId) public view returns (TrackingEvent[] memory) {
         return trackingEvents[packageId];
     }
+
+    function assignTransporter(uint256 packageId, address transporter) public {
+        require(packages[packageId].assignedTransporter == address(0), "Transporter already assigned");
+        packages[packageId].assignedTransporter = transporter;
+
+        emit TransporterAssigned(packageId, transporter);
+    }
+
+    function markPackageAsDelivered(uint256 packageId) public {
+        require(packages[packageId].status != PackageStatus.Delivered, "Package already delivered");
+
+        packages[packageId].status = PackageStatus.Delivered;
+        packages[packageId].timestampDelivered = block.timestamp;
+
+        trackingEvents[packageId].push(TrackingEvent({
+            packageId: packageId,
+            eventDescription: "Package Delivered",
+            timestamp: block.timestamp
+        }));
+
+        emit PackageStatusUpdated(packageId, PackageStatus.Delivered, "Package Delivered");
+    }
+
+    function getPackageStatus(uint256 packageId) public view returns (PackageStatus) {
+        return packages[packageId].status;
+    }
 }
