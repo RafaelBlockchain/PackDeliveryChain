@@ -21,7 +21,7 @@ contract TransporterOperations {
 
     modifier onlyActiveTransporter(uint _transporterId) {
         (, , , , bool isActive) = transporterRegistry.getTransporter(_transporterId);
-        require(isActive, "Transporter is not active");
+        require(isActive, "Transportista no está activo");
         _;
     }
 
