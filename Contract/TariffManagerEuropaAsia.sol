@@ -25,12 +25,10 @@ contract TariffManagerEuropaAsia {
 
     // Lista de países asiáticos
     string[] public validCountriesAsia = [
-        "Afghanistan", "Armenia", "Azerbaijan", "Bahrain", "Bangladesh", "Bhutan", "Brunei", "Cambodia", "China", 
-        "Cyprus", "Georgia", "India", "Indonesia", "Iran", "Iraq", "Israel", "Japan", "Jordan", "Kazakhstan", 
-        "Kuwait", "Kyrgyzstan", "Laos", "Lebanon", "Malaysia", "Maldives", "Mongolia", "Myanmar", "Nepal", 
-        "North Korea", "Oman", "Pakistan", "Palestine", "Philippines", "Qatar", "Saudi Arabia", "Singapore", 
-        "South Korea", "Sri Lanka", "Syria", "Tajikistan", "Thailand", "Timor-Leste", "Turkey", "Turkmenistan", 
-        "United Arab Emirates", "Uzbekistan", "Vietnam", "Yemen"
+    "Bangladesh", "Bhutan", "Brunei", "Cambodia", "China", "Georgia", "India",
+    "Indonesia", "Japan", "Kazakhstan", "Kyrgyzstan", "Laos", "Malaysia", "Maldives", "Mongolia", "Myanmar", 
+    "Nepal", "North Korea", "Pakistan", "Philippines", "Singapore", "South Korea", "Sri Lanka", "Tajikistan",
+    "Thailand", "Taiwan", "Timor-Leste", "Turkmenistan", "Uzbekistan", "Vietnam"
     ];
 
     event TariffUpdated(uint256 index, uint256 minWeight, uint256 maxWeight, uint256 price);
