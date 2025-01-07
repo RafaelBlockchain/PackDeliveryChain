@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.0;
 
-import "./CustodianRegistry.sol";
 import "./PackageManager.sol";
+import "./RouteManager.sol";
 
 contract PackDeliveryMain {
     address public owner;
-    address public custodianRegistry;
     address public packageManager;
+    address public routeManager;
 
     modifier onlyOwner() {
         require(msg.sender == owner, "Only owner can call this");
         _;
     }
 
-    constructor(address _custodianRegistry, address _packageManager) {
+    constructor(address _packageManager, address _routeManager) {
         owner = msg.sender;
-        custodianRegistry = _custodianRegistry;
         packageManager = _packageManager;
+        routeManager = _routeManager;
     }
 
     function registerPackage(
@@ -29,19 +29,46 @@ contract PackDeliveryMain {
         return PackageManager(packageManager).registerPackage(recipient, origin, destination, secondaryCustodian);
     }
 
-    function assignTransporter(uint256 packageId, address transporter) public {
-        PackageManager(packageManager).assignTransporter(packageId, transporter);
+    function assignRouteToPackage(uint256 packageId, uint256 routeId) public {
+        PackageManager(packageManager).assignRouteToPackage(packageId, routeId);
     }
 
-    function markPackageAsDelivered(uint256 packageId) public {
-        PackageManager(packageManager).markPackageAsDelivered(packageId);
+    function updatePackageStatus(
+        uint256 packageId,
+        PackageManager.PackageStatus status,
+        string memory description
+    ) public {
+        PackageManager(packageManager).updatePackageStatus(packageId, status, description);
     }
 
-    function getPackageStatus(uint256 packageId) public view returns (PackageManager.PackageStatus) {
-        return PackageManager(packageManager).getPackageStatus(packageId);
+    function createRoute(
+        string memory origin,
+        string memory destination,
+        address[] memory transporters,
+        uint256 estimatedTime
+    ) public returns (uint256) {
+        return RouteManager(routeManager).createRoute(origin, destination, transporters, estimatedTime);
     }
 
-    function getPackageTracking(uint256 packageId) public view returns (PackageManager.TrackingEvent[] memory) {
-        return PackageManager(packageManager).getPackageTracking(packageId);
+    function updateRoute(
+        uint256 routeId,
+        string memory origin,
+        string memory destination,
+        address[] memory transporters,
+        uint256 estimatedTime
+    ) public {
+        RouteManager(routeManager).updateRoute(routeId, origin, destination, transporters, estimatedTime);
+    }
+
+    function deactivateRoute(uint256 routeId) public {
+        RouteManager(routeManager).deactivateRoute(routeId);
+    }
+
+    function getRoute(uint256 routeId) public view returns (RouteManager.Route memory) {
+        return RouteManager(routeManager).getRoute(routeId);
+    }
+
+    function getPackageRoutes(uint256 packageId) public view returns (uint256[] memory) {
+        return PackageManager(packageManager).getPackageRoutes(packageId);
     }
 }
