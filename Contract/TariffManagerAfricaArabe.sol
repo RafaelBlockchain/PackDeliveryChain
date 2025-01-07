@@ -26,7 +26,10 @@ contract TariffManagerAfricaArabe {
 
     // Lista de países árabes
     string[] public validCountriesArabe = [
-
+        "Afghanistan", "Armenia", "Azerbaijan", "Bahrain", "Comoros", "Djibouti", "Egypt", "Jordan",
+        "Kuwait", "Lebanon", "Libya", "Oman", "Palestine", "Qatar", "Saudi Arabia", 
+        "Somalia", "Sudan", "Syria", "Tunisia", "United Arab Emirates", "Yemen" "Iran", "Iraq", "Israel", 
+        "Jordan", "Kuwait", "Lebanon", 
     ];
 
     event TariffUpdated(uint256 index, uint256 minWeight, uint256 maxWeight, uint256 price);
