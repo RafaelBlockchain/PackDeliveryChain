@@ -16,9 +16,10 @@ contract TariffManagerArabe {
     uint256 public insuranceRate = 359;  // Porcentaje del seguro como base 10000 (3.59%)
 
     string[] public validCountries = [
-        "Algeria", "Bahrain", "Comoros", "Djibouti", "Egypt", "Iraq", "Jordan", "Kuwait", "Lebanon", 
-        "Libya", "Mauritania", "Morocco", "Oman", "Palestine", "Qatar", "Saudi Arabia", "Somalia", 
-        "Sudan", "Syria", "Tunisia", "United Arab Emirates", "Yemen"
+        "Afghanistan", "Armenia", "Azerbaijan", "Algeria", "Bahrain", "Comoros", "Djibouti", "Egypt", "Jordan",
+        "Kuwait", "Lebanon", "Libya", "Mauritania", "Morocco", "Oman", "Palestine", "Qatar", "Saudi Arabia", 
+        "Somalia", "Sudan", "Syria", "Tunisia", "United Arab Emirates", "Yemen" "Iran", "Iraq", "Israel", 
+        "Jordan", "Kuwait", "Lebanon", 
     ];
 
     event TariffUpdated(uint256 index, uint256 minWeight, uint256 maxWeight, uint256 price);
