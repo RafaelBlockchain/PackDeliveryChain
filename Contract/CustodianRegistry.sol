@@ -4,18 +4,27 @@ pragma solidity ^0.8.0;
 contract CustodianRegistry {
     struct Custodian {
         address custodianAddress;
-        string location; // Ciudad o puerto
+        string location; // Capital or DownTown
         string country;
-        bool isPrimary; // True si es custodio principal
+        bool isPrimary; // True if primary custodian
+    }
+
+    struct Transporter {
+        address transporterAddress;
+        string city; // City where the transporter operates
+        address assignedCustodian; // Secondary custodian who registered the transporter
     }
 
     mapping(address => Custodian) public custodians;
-    mapping(string => uint256) public primaryCustodiansCount; // País -> cantidad de custodios principales
-    mapping(string => mapping(string => uint256)) public secondaryCustodiansCount; // País -> Ciudad -> cantidad de custodios secundarios
-    mapping(string => string[]) public countryCities; // País -> lista de ciudades con custodios secundarios
+    mapping(string => uint256) public primaryCustodiansCount; // Country -> number of primary custodians
+    mapping(string => mapping(string => uint256)) public secondaryCustodiansCount; // Country -> City -> number of secondary custodians
+    mapping(string => string[]) public countryCities; // Country -> list of cities with secondary custodians
+    mapping(address => Transporter[]) public secondaryCustodianTransporters; // Secondary custodians -> list of transporters
+    mapping(address => address) public transporterToCustodian; // Transporter -> Secondary custodian
 
-    uint256 public constant MAX_PRIMARY_CUSTODIANS_PER_COUNTRY = 3;
-    uint256 public constant MAX_SECONDARY_CUSTODIANS_PER_CITY = 2;
+    uint256 public constant MAX_PRIMARY_CUSTODIANS_PER_COUNTRY = 1; // Only one primary custodian per country
+    uint256 public constant MAX_SECONDARY_CUSTODIANS_PER_CITY = 1; // Only one secondary custodian per city
+    uint256 public constant MAX_TRANSPORTERS_PER_SECONDARY_CUSTODIAN = 100; // Limit to 100 transporters per secondary custodian
 
     address public admin;
 
@@ -26,13 +35,29 @@ contract CustodianRegistry {
         bool isPrimary
     );
 
-    event AdditionalPrimaryCustodianAuthorized(
-        string country,
-        address indexed custodianAddress
+    event TransporterRegistered(
+        address indexed transporterAddress,
+        address indexed secondaryCustodian,
+        string city
+    );
+
+    event CustodianSecondaryRegistered(
+        address indexed primaryCustodian,
+        address indexed secondaryCustodian
     );
 
     modifier onlyAdmin() {
-        require(msg.sender == admin, "Solo el administrador puede realizar esta acción");
+        require(msg.sender == admin, "Only the admin can perform this action");
+        _;
+    }
+
+    modifier onlyPrimaryCustodian() {
+        require(custodians[msg.sender].isPrimary, "Only a primary custodian can perform this action");
+        _;
+    }
+
+    modifier onlySecondaryCustodian() {
+        require(!custodians[msg.sender].isPrimary, "Only a secondary custodian can perform this action");
         _;
     }
 
@@ -40,61 +65,46 @@ contract CustodianRegistry {
         admin = msg.sender;
     }
 
-    // Registrar un custodio principal (dentro del límite permitido)
+    // Register a primary custodian (one custodian per country)
     function registerPrimaryCustodian(
         address custodianAddress,
-        string memory location,
         string memory country
     ) public onlyAdmin {
-        require(primaryCustodiansCount[country] < MAX_PRIMARY_CUSTODIANS_PER_COUNTRY, "Se alcanzó el límite de custodios principales en este país");
+        require(primaryCustodiansCount[country] == 0, "There can only be one primary custodian per country");
 
         custodians[custodianAddress] = Custodian({
             custodianAddress: custodianAddress,
-            location: location,
+            location: "Capital", // The capital is the primary custodian's address
             country: country,
             isPrimary: true
         });
 
         primaryCustodiansCount[country]++;
-        emit CustodianRegistered(custodianAddress, location, country, true);
+        emit CustodianRegistered(custodianAddress, "Capital", country, true);
     }
 
-    // Registrar un custodio principal adicional (sobrepasando el límite permitido)
-    function authorizeAdditionalPrimaryCustodian(
-        address custodianAddress,
-        string memory location,
-        string memory country
-    ) public onlyAdmin {
-        custodians[custodianAddress] = Custodian({
-            custodianAddress: custodianAddress,
-            location: location,
-            country: country,
-            isPrimary: true
-        });
-
-        primaryCustodiansCount[country]++;
-        emit AdditionalPrimaryCustodianAuthorized(country, custodianAddress);
-    }
-
-    // Registrar un custodio secundario
+    // Register a secondary custodian for cities with more than 500,000 inhabitants
     function registerSecondaryCustodian(
         address custodianAddress,
         string memory city,
-        string memory country
-    ) public onlyAdmin {
+        string memory country,
+        uint256 population
+    ) public onlyPrimaryCustodian {
+        require(population > 500000, "City must have more than 500,000 inhabitants");
+
         require(
             secondaryCustodiansCount[country][city] < MAX_SECONDARY_CUSTODIANS_PER_CITY,
-            "Se alcanzó el límite de custodios secundarios en esta ciudad"
+            "There can only be one secondary custodian per city"
         );
 
         custodians[custodianAddress] = Custodian({
             custodianAddress: custodianAddress,
-            location: city,
+            location: "DownTown", // DownTown is the secondary custodian's address
             country: country,
             isPrimary: false
         });
 
-        // Asegurarse de que la ciudad esté registrada en el país
+        // Ensure the city is registered in the country
         bool cityExists = false;
         for (uint256 i = 0; i < countryCities[country].length; i++) {
             if (keccak256(bytes(countryCities[country][i])) == keccak256(bytes(city))) {
@@ -103,64 +113,41 @@ contract CustodianRegistry {
             }
         }
         if (!cityExists) {
-            countryCities[country].push(city); // Agregar la ciudad si no existe
+            countryCities[country].push(city); // Add the city if it doesn't exist
         }
 
         secondaryCustodiansCount[country][city]++;
-        emit CustodianRegistered(custodianAddress, city, country, false);
+        emit CustodianRegistered(custodianAddress, "DownTown", country, false);
+        emit CustodianSecondaryRegistered(msg.sender, custodianAddress);
     }
 
-    // Validar si una dirección es un custodio registrado
+    // Register a transporter by a secondary custodian
+    function registerTransporter(address transporterAddress, string memory city) public onlySecondaryCustodian {
+        require(secondaryCustodianTransporters[msg.sender].length < MAX_TRANSPORTERS_PER_SECONDARY_CUSTODIAN, "Max number of transporters reached");
+
+        secondaryCustodianTransporters[msg.sender].push(Transporter({
+            transporterAddress: transporterAddress,
+            city: city,
+            assignedCustodian: msg.sender
+        }));
+
+        transporterToCustodian[transporterAddress] = msg.sender;
+        emit TransporterRegistered(transporterAddress, msg.sender, city);
+    }
+
+    // Validate if an address is a registered custodian
     function isCustodian(address custodianAddress) public view returns (bool) {
         return custodians[custodianAddress].custodianAddress != address(0);
     }
 
-    // Obtener la información de un custodio
-    function getCustodianInfo(address custodianAddress) public view returns (Custodian memory) {
-        require(isCustodian(custodianAddress), "El custodio no está registrado");
-        return custodians[custodianAddress];
+    // Validate if an address is a registered transporter
+    function isTransporter(address transporterAddress) public view returns (bool) {
+        return transporterToCustodian[transporterAddress] != address(0);
     }
 
-    // Obtener todas las ciudades que tienen custodios secundarios en un país
-    function getCities(string memory country) public view returns (string[] memory) {
-        return countryCities[country];
-    }
-
-    // Obtener la dirección de un custodio principal dado su índice
-    function getPrimaryCustodianAddress(string memory country, uint256 index) public view returns (address) {
-        require(index < primaryCustodiansCount[country], "Índice fuera de rango");
-        address[] memory primaryCustodians = new address[](primaryCustodiansCount[country]);
-        uint256 count = 0;
-
-        // Recopilar las direcciones de los custodios principales en el país
-        for (uint256 i = 0; i < address(this).balance; i++) {
-            if (custodians[address(i)].isPrimary && keccak256(bytes(custodians[address(i)].country)) == keccak256(bytes(country))) {
-                primaryCustodians[count] = address(i);
-                count++;
-                if (count == primaryCustodiansCount[country]) {
-                    break;
-                }
-            }
-        }
-        return primaryCustodians[index];
-    }
-
-    // Obtener la dirección de un custodio secundario dado su índice y ciudad
-    function getSecondaryCustodianAddress(string memory country, string memory city, uint256 index) public view returns (address) {
-        require(index < secondaryCustodiansCount[country][city], "Índice fuera de rango");
-        address[] memory secondaryCustodians = new address[](secondaryCustodiansCount[country][city]);
-        uint256 count = 0;
-
-        // Recopilar las direcciones de los custodios secundarios en el país y la ciudad
-        for (uint256 i = 0; i < address(this).balance; i++) {
-            if (!custodians[address(i)].isPrimary && keccak256(bytes(custodians[address(i)].country)) == keccak256(bytes(country)) && keccak256(bytes(custodians[address(i)].location)) == keccak256(bytes(city))) {
-                secondaryCustodians[count] = address(i);
-                count++;
-                if (count == secondaryCustodiansCount[country][city]) {
-                    break;
-                }
-            }
-        }
-        return secondaryCustodians[index];
+    // Get transporter information
+    function getTransporterInfo(address transporterAddress) public view returns (Transporter memory) {
+        require(isTransporter(transporterAddress), "Transporter is not registered");
+        return secondaryCustodianTransporters[transporterToCustodian[transporterAddress]][0]; // Assumes one transporter registered
     }
 }
